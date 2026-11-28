@@ -44,6 +44,7 @@ async function garantirDemucs(python, avisar) {
 async function tirarMusica(mp4, python, avisar) {
   await garantirDemucs(python, avisar);
   const { ffmpeg } = await media.garantirFfmpeg();
+  fs.mkdirSync(pastas.trabalho(), { recursive: true });
   const base = path.join(pastas.trabalho(), 'voz-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
   const wav = base + '.wav', voz = base + '-voz.wav', saida = base + '.mp4';
   try {

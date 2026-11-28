@@ -129,13 +129,13 @@
     fig.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  // Capas e Postagens estão em BETA: selo no título + pedido de apoio pra acelerar as melhorias.
-  [['secCapas', 'Capas em teste: cada apoio acelera rosto recortado com IA, mais estilos e capa animada.'],
-   ['secPosts', 'Postagens em teste: com apoio, a próxima etapa é postar sozinho no TikTok, Reels e Shorts.']].forEach(function (x) {
+  // Capas (modo imagem) e Postagens (postagem automática) ainda estão EM DESENVOLVIMENTO: selo + aviso + pedido de apoio.
+  [['secCapas', 'Modo imagem: estamos desenvolvendo. Já dá pra usar, mas pode mudar e ter falhas. Cada apoio acelera mais estilos e capas melhores.'],
+   ['secPosts', 'Postagem automática: estamos desenvolvendo. Por enquanto a agenda avisa na hora de postar e você posta. Com apoio, a próxima etapa é postar sozinho no TikTok, Reels e Shorts.']].forEach(function (x) {
     var sec = $(x[0]); if (!sec) return;
-    var h1 = sec.querySelector('h1'); if (h1 && !h1.querySelector('.beta')) { var b = document.createElement('span'); b.className = 'beta'; b.textContent = 'BETA'; h1.appendChild(document.createTextNode(' ')); h1.appendChild(b); }
+    var h1 = sec.querySelector('h1'); if (h1 && !h1.querySelector('.beta')) { var b = document.createElement('span'); b.className = 'beta'; b.textContent = 'EM DESENVOLVIMENTO'; h1.appendChild(document.createTextNode(' ')); h1.appendChild(b); }
     var av = document.createElement('div'); av.className = 'aviso'; av.style.margin = '0 0 16px'; av.style.alignItems = 'center';
-    av.innerHTML = '<span style="font-size:20px">🧪</span><span style="flex:1"></span><button class="btn peq pri" type="button">💜 Apoiar</button>';
+    av.innerHTML = '<span style="font-size:20px">🚧</span><span style="flex:1"></span><button class="btn peq pri" type="button">💜 Apoiar</button>';
     av.querySelector('span:nth-child(2)').textContent = x[1];
     av.querySelector('button').addEventListener('click', function () { try { sessionStorage.removeItem('clipador.apoio.visto'); } catch (_) {} popApoio(); });
     var sub = sec.querySelector('.sub'); if (sub) sub.after(av);

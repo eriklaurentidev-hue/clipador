@@ -48,3 +48,6 @@ online/.gerado/
 
 # Site antigo (nao publicar)
 docs/
+
+# Lixeira local (o Erik apaga quando quiser)
+LIXEIRA-pode-apagar/
