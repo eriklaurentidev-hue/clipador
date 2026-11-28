@@ -445,7 +445,7 @@ const servidor = http.createServer(async (req, res) => {
       return servirArquivo(req, res, path.join(__dirname, 'ui', 'index.html'));
     }
 
-    // Estúdio: Capas e Postagens (o mesmo src/ui/estudio.js do Clipador Online).
+    // Estúdio: Capas e Postagens (src/ui/estudio.js).
     if (rota === '/estudio' || rota === '/estudio.html') {
       return servirArquivo(req, res, path.join(__dirname, 'ui', 'estudio.html'));
     }

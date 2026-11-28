@@ -1,6 +1,5 @@
 /* Clipador · Estúdio: abas, pop-up de apoio, Capas e Postagens.
-   Arquivo ÚNICO usado pelo programa do PC (src/ui/estudio.js) e pelo app online
-   (copiado pra online/site/app/estudio.js pelo gerar-site.mjs). Edite só aqui. */
+   Usado só pelo programa do PC. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
