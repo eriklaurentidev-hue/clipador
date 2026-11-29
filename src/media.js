@@ -349,6 +349,18 @@ async function temLegendaQueimada(video, duracao, trecho) {
 function filtroDeFormato(formato, recorte) {
   if (formato === 'original') return null;
 
+  // Podcast (2 pessoas lado a lado no vídeo deitado): a da esquerda em cima,
+  // a da direita embaixo, cada uma com meia tela, e uma linha fina no meio.
+  if (formato === 'podcast') {
+    const meio = ALTURA / 2;
+    return [
+      '[0:v]split=2[pdA0][pdB0]',
+      recorteEncaixado('pdA0', { x: 0, y: 0, w: 0.5, h: 1 }, LARGURA, meio, 'pdA'),
+      recorteEncaixado('pdB0', { x: 0.5, y: 0, w: 0.5, h: 1 }, LARGURA, meio, 'pdB'),
+      '[pdA][pdB]vstack=inputs=2,setsar=1,drawbox=x=0:y=' + (meio - 3) + ':w=' + LARGURA + ':h=6:color=white@0.85:t=fill[v]',
+    ].join(';');
+  }
+
   // Foco: usa so a area que a pessoa marcou (o jogo, em geral) e enquadra
   // ela em 9:16. Serve pro video que nao tem webcam separada.
   if (formato === 'foco') {

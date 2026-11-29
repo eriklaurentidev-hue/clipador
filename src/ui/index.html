@@ -990,6 +990,10 @@
         <img class="amostra" data-amostra="vertical" alt="">
         <b>Tela cheia</b><span>Corta as laterais, sem marcar nada</span>
       </button>
+      <button class="escolha" data-formato="podcast" aria-pressed="false">
+        <img class="amostra" data-amostra="podcast" alt="">
+        <b>Podcast (2 pessoas)</b><span>Quem está à esquerda em cima, à direita embaixo</span>
+      </button>
       <button class="escolha" data-formato="original" aria-pressed="false">
         <img class="amostra" data-amostra="original" alt="">
         <b>Não mexer</b><span>Mantém como está, pra editar depois</span>
@@ -1209,6 +1213,20 @@
         <div>
           <b>Gerar 2 clipes ao mesmo tempo</b>
           <span>Mais rápido em PC forte (6 núcleos ou mais, 16 GB). Em PC fraco deixe desligado.</span>
+        </div>
+      </label>
+      <label class="marcar">
+        <input type="checkbox" id="efeitosSom">
+        <div>
+          <b>Efeitos sonoros</b>
+          <span>Um "whoosh" no começo e um impacto grave no zoom. Feitos pelo próprio programa (sem direito autoral). Quase não pesa.</span>
+        </div>
+      </label>
+      <label class="marcar">
+        <input type="checkbox" id="pacoteRedes">
+        <div>
+          <b>Pacote pras redes (TikTok, Shorts e Reels)</b>
+          <span>Cria a pasta "redes" com o vídeo e a legenda do post pronta pra cada rede. Não ocupa espaço extra.</span>
         </div>
       </label>
       <label class="marcar">
@@ -2696,6 +2714,10 @@
     }
     guardar();
   });
+  ['efeitosSom', 'pacoteRedes'].forEach((id) => {
+    $(id).checked = !!cfg[id];
+    $(id).addEventListener('change', () => { cfg[id] = $(id).checked; guardar(); });
+  });
   $('zoomAuto').checked = !!cfg.zoomAuto;
   $('zoomAuto').addEventListener('change', () => { cfg.zoomAuto = $('zoomAuto').checked; guardar(); });
   $('animarLeg').checked = !!cfg.animarLeg;
@@ -3505,7 +3527,7 @@
         ordem: cfg.ordem, modelo: vel.modelo, qualidade: vel.qualidade,
         legendar: cfg.legenda && formato !== 'original',
         esconderLegendaJogo: cfg.esconderLegJogo !== false,
-        posicaoLegenda: cfg.posLeg || 'meio', estiloLegenda: cfg.estiloLeg || 'amarela', removerMusica: !!cfg.tirarMusica, paralelo: cfg.paralelo2 ? 2 : 1, animarLegenda: !!cfg.animarLeg, zoomAuto: !!cfg.zoomAuto,
+        posicaoLegenda: cfg.posLeg || 'meio', estiloLegenda: cfg.estiloLeg || 'amarela', removerMusica: !!cfg.tirarMusica, paralelo: cfg.paralelo2 ? 2 : 1, animarLegenda: !!cfg.animarLeg, zoomAuto: !!cfg.zoomAuto, efeitosSonoros: !!cfg.efeitosSom, pacoteRedes: !!cfg.pacoteRedes,
         textoGancho: cfg.gancho, tamanhoLegenda: cfg.tamLegenda, logo: cfg.logo && cfg.logo.ativo ? cfg.logo : null,
         detectarWebcam: cfg.focarRosto, detectarMomentos: cfg.picos,
         trecho: trechoFluxo ? { inicio: trechoFluxo.inicio, fim: trechoFluxo.fim } : null,

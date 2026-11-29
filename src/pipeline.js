@@ -768,6 +768,7 @@ async function renderizarClipe(ctx, c) {
     });
   }
 
+  const zoomClipe = opcoes.zoomAuto ? momentoForte(ctx.energia, c.inicio, c.duracao) : null;
   await media.cortarClipe({
     video: ctx.video,
     inicio: c.inicio,
@@ -780,7 +781,7 @@ async function renderizarClipe(ctx, c) {
     // chamariz: 3s da carta na frente do corte (vem no proprio corte, porque
     // o instante da revelacao muda de clipe pra clipe)
     teaser: c.teaser || null,
-    zoom: opcoes.zoomAuto ? momentoForte(ctx.energia, c.inicio, c.duracao) : null,
+    zoom: zoomClipe,
     // Logo do canal (opção nos Ajustes): imagem guardada junto da config
     logo: opcoes.logo && opcoes.logo.ativo
       ? { arquivo: pastas.arquivoLogo(), posicao: opcoes.logo.posicao, tamanho: opcoes.logo.tamanho, opacidade: opcoes.logo.opacidade }
@@ -801,6 +802,14 @@ async function renderizarClipe(ctx, c) {
     }
   }
 
+  // Opção: efeitos sonoros próprios (whoosh no começo + impacto no zoom). Depois do tirar música.
+  if (opcoes.efeitosSonoros) {
+    try {
+      const desloc = c.teaser ? (Number(c.teaser.duracao) || 3) : 0;
+      await extras.efeitosSonoros(mp4, { zoomEm: zoomClipe ? zoomClipe.t + desloc : null });
+    } catch (e) { avisar({ tipo: 'aviso', msg: 'Não deu pra pôr os efeitos sonoros no ' + rotulo + ': ' + (e.message || e) }); }
+  }
+
   // legenda solta, pra editar depois
   legenda.gerarSrt(c.palavras || [], c.inicio, path.join(ctx.pastaSaida, ctx.base + '.srt'));
 
@@ -808,6 +817,9 @@ async function renderizarClipe(ctx, c) {
   await media.gerarMiniatura(ctx.video, c.inicio + c.duracao / 2, miniatura, ctx.vertical);
 
   if (arquivoAss) { try { fs.unlinkSync(path.join(pastas.trabalho(), arquivoAss)); } catch (_) {} }
+
+  // Opção: pacote pras redes (pasta redes/tiktok, shorts, reels com o vídeo e a legenda de cada uma)
+  if (opcoes.pacoteRedes) { try { extras.pacoteRedes(ctx.pastaSaida, ctx.base, mp4, c); } catch (_) {} }
 
   return Object.assign(semPalavras(c), {
     arquivo: mp4,

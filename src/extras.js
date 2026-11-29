@@ -61,6 +61,55 @@ async function tirarMusica(mp4, python, avisar) {
   }
 }
 
+/**
+ * Efeitos sonoros PRÓPRIOS (sintetizados pelo ffmpeg, sem arquivo de terceiros, sem direito autoral):
+ * "whoosh" de ruído filtrado no começo e um "impacto" grave no momento do zoom (se tiver).
+ * Só mexe no áudio (o vídeo é copiado), então é rápido.
+ */
+async function efeitosSonoros(mp4, o) {
+  const { ffmpeg } = await media.garantirFfmpeg();
+  fs.mkdirSync(pastas.trabalho(), { recursive: true });
+  const saida = path.join(pastas.trabalho(), 'sfx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.mp4');
+  const zoomMs = o && isFinite(Number(o.zoomEm)) ? Math.max(0, Math.round(Number(o.zoomEm) * 1000)) : null;
+  const entradas = ['-y', '-i', mp4,
+    '-f', 'lavfi', '-i', 'anoisesrc=d=0.7:c=pink:r=48000:a=0.6'];
+  const partes = ['[1:a]highpass=f=500,lowpass=f=4500,afade=t=in:d=0.35,afade=t=out:st=0.35:d=0.35,volume=1.1,aformat=channel_layouts=stereo[wh]'];
+  let mix = '[0:a][wh]';
+  if (zoomMs != null) {
+    entradas.push('-f', 'lavfi', '-i', 'sine=f=58:r=48000:d=0.6');
+    partes.push('[2:a]afade=t=out:st=0.05:d=0.55:curve=exp,volume=0.9,aformat=channel_layouts=stereo,adelay=' + zoomMs + '|' + zoomMs + '[bm]');
+    mix += '[bm]';
+  }
+  const n = zoomMs != null ? 3 : 2;
+  partes.push(mix + 'amix=inputs=' + n + ':duration=first:normalize=0[a]');
+  try {
+    await media.rodar(ffmpeg, entradas.concat(['-filter_complex', partes.join(';'), '-map', '0:v:0', '-map', '[a]',
+      '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-loglevel', 'error', saida]));
+    fs.copyFileSync(saida, mp4);
+  } finally { try { fs.unlinkSync(saida); } catch (_) {} }
+}
+
+/**
+ * Pacote pras redes: uma pasta por rede com o MESMO vídeo (link no disco, não ocupa espaço
+ * extra quando dá) e a legenda do post do jeito de cada uma.
+ */
+function pacoteRedes(pastaSaida, base, mp4, clipe) {
+  const titulo = String(clipe.titulo || '').trim();
+  const tags = (clipe.hashtags || []).map((t) => (String(t).startsWith('#') ? t : '#' + t));
+  const redes = {
+    tiktok: titulo + '\n\n' + tags.slice(0, 5).join(' '),
+    shorts: titulo.slice(0, 95) + ' #shorts\n\n' + tags.slice(0, 3).join(' '),
+    reels: titulo + '\n.\n.\n' + tags.slice(0, 10).join(' '),
+  };
+  for (const [rede, texto] of Object.entries(redes)) {
+    const dir = path.join(pastaSaida, 'redes', rede);
+    fs.mkdirSync(dir, { recursive: true });
+    const destino = path.join(dir, base + '.mp4');
+    try { if (!fs.existsSync(destino)) fs.linkSync(mp4, destino); } catch (_) { try { fs.copyFileSync(mp4, destino); } catch (_) {} }
+    fs.writeFileSync(path.join(dir, base + '.txt'), texto.trim() + '\n', 'utf8');
+  }
+}
+
 const mmss = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 
 /**
@@ -99,4 +148,4 @@ async function videoLongo(pasta, aoProgredir) {
   return { arquivo, capitulos: capitulos.join('\n'), arquivoCapitulos: txt, duracao: t, aviso };
 }
 
-module.exports = { garantirDemucs, tirarMusica, videoLongo };
+module.exports = { garantirDemucs, tirarMusica, videoLongo, efeitosSonoros, pacoteRedes };

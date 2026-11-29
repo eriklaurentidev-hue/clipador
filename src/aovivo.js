@@ -321,7 +321,7 @@ class SessaoAoVivo {
     this.url = normalizarLink(o.url);
     this.plataforma = plataformaDe(this.url);
     this.canal = canalDoLink(this.url);
-    this.formato = ['split', 'vertical', 'foco', 'blur', 'original'].includes(o.formato) ? o.formato : 'vertical';
+    this.formato = ['split', 'vertical', 'foco', 'blur', 'original', 'podcast'].includes(o.formato) ? o.formato : 'vertical';
     this.recorte = o.recorte || null;
     this.semFaixasPretas = o.semFaixasPretas !== false; // opção: tirar a tarja preta do jogo/filme
     this.duracao = limitar(Number(o.duracao) || 30, 10, 120);
@@ -1081,7 +1081,7 @@ class SessaoAoVivo {
     if (o.auto != null) this.auto = !!o.auto;
     if (LIMIAR[o.sensibilidade]) this.sensibilidade = o.sensibilidade;
     if (o.duracao) this.duracao = limitar(Number(o.duracao) || 30, 10, 120);
-    if (['split', 'vertical', 'foco', 'blur', 'original'].includes(o.formato)) this.formato = o.formato;
+    if (['split', 'vertical', 'foco', 'blur', 'original', 'podcast'].includes(o.formato)) this.formato = o.formato;
     if (o.recorte) this.recorte = o.recorte;
     if (typeof o.semFaixasPretas === 'boolean') this.semFaixasPretas = o.semFaixasPretas;
     if (o.textoFixo !== undefined) this.textoFixo = o.textoFixo;
