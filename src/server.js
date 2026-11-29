@@ -659,6 +659,13 @@ const servidor = http.createServer(async (req, res) => {
       return json(res, 200, Object.assign({ ativo: !aoVivoAtual.parado, clipes: aoVivoAtual.clipes }, aoVivoAtual.resumo()));
     }
 
+    // Webcam automática no ao vivo (com ~40 s gravados)
+    if (rota === '/api/aovivo/achar-webcam' && req.method === 'POST') {
+      if (!aoVivoAtual) return json(res, 400, { erro: 'Nenhuma live conectada.' });
+      try { return json(res, 200, (await aoVivoAtual.acharWebcam()) || { area: null }); }
+      catch (e) { return json(res, 200, { area: null, erro: e.message }); }
+    }
+
     // A imagem mais recente da live: previa e marcar onde esta a webcam
     if (rota === '/api/aovivo/quadro') {
       const pedacos = aoVivoAtual ? aoVivoAtual.ultimosPedacos(5) : [];
@@ -761,6 +768,32 @@ const servidor = http.createServer(async (req, res) => {
       const corpo = await lerCorpo(req);
       const { interpretar } = require('./intencao');
       return json(res, 200, interpretar(corpo.descricao || ''));
+    }
+
+    // Logo do canal (marca d'água nos clipes): GET mostra, POST troca (imagem no corpo), DELETE tira.
+    if (rota === '/api/logo') {
+      const arq = pastas.arquivoLogo();
+      if (req.method === 'GET') {
+        if (!fs.existsSync(arq)) return json(res, 404, { erro: 'sem logo' });
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+        return fs.createReadStream(arq).pipe(res);
+      }
+      if (req.method === 'DELETE') { try { fs.unlinkSync(arq); } catch (_) {} return json(res, 200, { ok: true }); }
+      if (req.method === 'POST') {
+        const partes = []; let total = 0;
+        for await (const p of req) { total += p.length; if (total > 8 * 1048576) return json(res, 413, { erro: 'Imagem grande demais (máx. 8 MB).' }); partes.push(p); }
+        fs.mkdirSync(path.dirname(arq), { recursive: true });
+        const bruto = arq + '.envio';
+        fs.writeFileSync(bruto, Buffer.concat(partes));
+        try {
+          // PNG com transparência, no máximo 1000 px (qualquer formato de imagem que o ffmpeg leia)
+          const { ffmpeg } = await media.garantirFfmpeg();
+          await media.rodar(ffmpeg, ['-y', '-i', bruto, '-frames:v', '1', '-vf', "scale='min(1000,iw)':-1:flags=lanczos,format=rgba", '-loglevel', 'error', arq]);
+          return json(res, 200, { ok: true });
+        } catch (e) {
+          return json(res, 400, { erro: 'Não consegui ler essa imagem. Use PNG ou JPG.' });
+        } finally { try { fs.unlinkSync(bruto); } catch (_) {} }
+      }
     }
 
     // Duracao e resolucao - a janela usa pra montar o slider de tempo.

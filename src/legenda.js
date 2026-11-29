@@ -210,6 +210,12 @@ function gerarAss(palavras, offset, destino, opcoes) {
 
       const texto = bloco.map((p, j) => {
         const limpo = escapar(p.texto);
+        if (j === i && opcoes.animarLegenda) {
+          // legenda ANIMADA: a palavra dita entra grande e "assenta" em 0,14 s (efeito pulo)
+          const pulo = '\\fscx140\\fscy140\\t(0,140,\\fscx112\\fscy112)';
+          if (opcoes.estiloLegenda === 'amarela') return '{' + pulo + '}' + limpo + '{\\fscx100\\fscy100}';
+          return '{\\c' + AMARELO + pulo + '}' + limpo + '{\\c' + BRANCO + '\\fscx100\\fscy100}';
+        }
         if (j === i) {
           // estilo "amarela": tudo ja e amarelo, a palavra dita so cresce um tico
           if (opcoes.estiloLegenda === 'amarela') return '{\\fscx110\\fscy110}' + limpo + '{\\fscx100\\fscy100}';
@@ -220,7 +226,7 @@ function gerarAss(palavras, offset, destino, opcoes) {
       }).join(' ');
 
       linhas.push(
-        'Dialogue: 0,' + tempoAss(inicio) + ',' + tempoAss(fim) + ',Corte,,0,0,0,,' + texto
+        'Dialogue: 0,' + tempoAss(inicio) + ',' + tempoAss(fim) + ',Corte,,0,0,0,,' + (opcoes.animarLegenda && i === 0 ? '{\\fad(90,0)}' : '') + texto
       );
     }
   }

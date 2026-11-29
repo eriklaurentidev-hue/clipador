@@ -121,4 +121,7 @@ function livreAtual() {
   } catch (_) { return null; }
 }
 
-module.exports = { lerConfig, gravarConfig, dados, saida, trabalho, baixados, aoVivo, mudar, discos, livreAtual, padrao, arquivoConfig, RAIZ };
+/** Logo do canal (marca d'água nos clipes): fica junto da config, vale pra qualquer pasta de dados. */
+function arquivoLogo() { return path.join(path.dirname(arquivoConfig()), 'logo-canal.png'); }
+
+module.exports = { arquivoLogo, lerConfig, gravarConfig, dados, saida, trabalho, baixados, aoVivo, mudar, discos, livreAtual, padrao, arquivoConfig, RAIZ };

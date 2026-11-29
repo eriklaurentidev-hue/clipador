@@ -407,6 +407,7 @@ async function processar(opcoes, avisar) {
   const vertical = opcoes.formato !== 'original';
   const prontos = await gerarClipes(cortes, {
     video: video,
+    energia: energia, // pro zoom automático achar o momento mais forte de cada clipe
     assinatura: assinatura,
     pastaSaida: pastaSaida,
     opcoes: opcoes,
@@ -564,6 +565,7 @@ async function gerarClipes(cortes, ctx) {
       pastaSaida: ctx.pastaSaida,
       base: base,
       opcoes: ctx.opcoes,
+      energia: ctx.energia,
       vertical: vertical,
       avisar: ctx.avisar,
       aoProgredir: (frac, msg) => ctx.emitir(p0 + (p1 - p0) * frac, 'cortando', msg),
@@ -664,6 +666,16 @@ function explicarPoucos(sairam, pedidos, d, opcoes) {
  *                        avisar, aoProgredir, rotulo }
  * @param {object} c    o corte: { inicio, duracao, palavras, gancho, ... }
  */
+/** Segundo de mais energia na voz dentro do clipe (longe das pontas), pro zoom automático. */
+function momentoForte(energia, inicio, duracao) {
+  if (!Array.isArray(energia) || energia.length < 2 || duracao < 6) return null;
+  let melhor = -1, em = null;
+  for (let s = Math.ceil(inicio + 1.5); s <= Math.floor(inicio + duracao - 3); s++) {
+    if (energia[s] != null && energia[s] > melhor) { melhor = energia[s]; em = s; }
+  }
+  return em == null ? null : { t: Math.max(0, em - inicio - 0.3), dur: 1.8 };
+}
+
 async function renderizarClipe(ctx, c) {
   const opcoes = ctx.opcoes || {};
   const avisar = ctx.avisar || (() => {});
@@ -742,6 +754,7 @@ async function renderizarClipe(ctx, c) {
         ? Math.round(1920 - costuraDaDivisao(formatoDoClipe, opcoes.recorte) - (opcoes.tamanhoLegenda || 70) * 0.55)
         : margemDaLegenda(opcoes, formatoDoClipe),
       estiloLegenda: ['amarela', 'caixa'].includes(opcoes.estiloLegenda) ? opcoes.estiloLegenda : 'destaque',
+      animarLegenda: !!opcoes.animarLegenda,
       incluirPalavras: querLegenda,
       // O gancho da TELA e diferente do titulo do post: ele precisa criar
       // lacuna em 2 linhas, nao resumir o trecho.
@@ -767,6 +780,11 @@ async function renderizarClipe(ctx, c) {
     // chamariz: 3s da carta na frente do corte (vem no proprio corte, porque
     // o instante da revelacao muda de clipe pra clipe)
     teaser: c.teaser || null,
+    zoom: opcoes.zoomAuto ? momentoForte(ctx.energia, c.inicio, c.duracao) : null,
+    // Logo do canal (opção nos Ajustes): imagem guardada junto da config
+    logo: opcoes.logo && opcoes.logo.ativo
+      ? { arquivo: pastas.arquivoLogo(), posicao: opcoes.logo.posicao, tamanho: opcoes.logo.tamanho, opacidade: opcoes.logo.opacidade }
+      : null,
     fontsdir: arquivoAss ? fontsdirRelativo() : null,
     pastaTrabalho: pastas.trabalho(),
     aoProgredir: (frac) => aoProgredir(frac,

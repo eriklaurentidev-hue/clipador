@@ -439,9 +439,12 @@ async function cortarClipe(o) {
     '-y',
     '-ss', String(o.inicio),          // seek antes do input: rapido
     '-i', o.video,
-    // com chamariz o resultado fica mais longo que o trecho lido
-    '-t', String(o.duracao + (teaser ? teaser.duracao : 0)),
   ];
+  // Logo do canal: imagem parada como 2ª entrada (o overlay repete o único quadro até o fim)
+  const logo = o.logo && o.logo.arquivo && fs.existsSync(o.logo.arquivo) ? o.logo : null;
+  if (logo) args.push('-i', logo.arquivo);
+  // com chamariz o resultado fica mais longo que o trecho lido
+  args.push('-t', String(o.duracao + (teaser ? teaser.duracao : 0)));
 
   const filtroBase = filtroDeFormato(o.formato, o.recorte);
   // A legenda entra depois do enquadramento, ja no tamanho final.
@@ -486,7 +489,31 @@ async function cortarClipe(o) {
     }
   }
 
+  // Zoom automático: aproxima ~14% no momento mais forte (sobe em 0,25 s, segura, volta em 0,4 s).
+  // Entra antes da legenda e da logo, que ficam paradas por cima.
+  if (o.zoom && isFinite(Number(o.zoom.t)) && o.formato !== 'original') {
+    const a = (Number(o.zoom.t) + (teaser ? teaser.duracao : 0)).toFixed(2);
+    const b = (Number(a) + (Number(o.zoom.dur) || 2)).toFixed(2);
+    partes.push(rotulo + "zoompan=z='1+0.14*clip(min((it-" + a + ")/0.25\\," + '(' + b + "-it)/0.4)\\,0\\,1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=" + LARGURA + 'x' + ALTURA + ':fps=30[vzoom]');
+    rotulo = '[vzoom]';
+  }
+
   if (legenda) { partes.push(rotulo + legenda + '[vleg]'); rotulo = '[vleg]'; }
+
+  if (logo) {
+    // tamanho = fração da largura do clipe; longe da área dos botões das redes
+    const largura = o.formato === 'original' ? (o.larguraOriginal || 1920) : LARGURA;
+    const w = Math.round(largura * Math.max(0.06, Math.min(0.4, Number(logo.tamanho) || 0.16)) / 2) * 2;
+    const opac = Math.max(0.2, Math.min(1, Number(logo.opacidade) || 0.9)).toFixed(2);
+    const mx = Math.round(largura * 0.045), my = o.formato === 'original' ? mx : 150;
+    const pos = {
+      'cima-esq': [mx, my], 'cima-dir': ['W-w-' + mx, my],
+      'baixo-esq': [mx, 'H-h-' + (my + 260)], 'baixo-dir': ['W-w-' + mx, 'H-h-' + (my + 260)],
+    }[logo.posicao] || ['W-w-' + mx, my];
+    partes.push('[1:v]format=rgba,scale=' + w + ':-1:flags=lanczos,colorchannelmixer=aa=' + opac + '[lgo]');
+    partes.push(rotulo + '[lgo]overlay=' + pos[0] + ':' + pos[1] + ':format=auto[vlogo]');
+    rotulo = '[vlogo]';
+  }
 
   if (partes.length) {
     args.push('-filter_complex', partes.join(';'), '-map', rotulo, '-map', rotuloAudio);

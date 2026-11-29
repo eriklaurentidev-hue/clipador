@@ -1229,6 +1229,8 @@
             <button type="button" class="chip" data-estleg="amarela" aria-pressed="true">Toda amarela</button>
             <button type="button" class="chip" data-estleg="destaque" aria-pressed="false">Branca + palavra amarela</button>
             <button type="button" class="chip" data-estleg="caixa" aria-pressed="false">Com caixa preta</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;margin-left:6px;font-size:.9em;cursor:pointer"><input type="checkbox" id="animarLeg"> Animada (a palavra pula)</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;margin-left:6px;font-size:.9em;cursor:pointer"><input type="checkbox" id="zoomAuto"> Zoom no momento forte</label>
           </div></div>
       </div>
 
@@ -1639,6 +1641,35 @@
     </div>
 
     <div class="grupo">
+      <h4><i data-lucide="badge-check" class="i"></i> Logo do canal</h4>
+      <label class="marcar">
+        <input type="checkbox" id="logoAtivo">
+        <div><b>Colocar a logo do meu canal nos clipes</b><span>PNG com fundo transparente fica melhor. Vale pros próximos cortes.</span></div>
+      </label>
+      <div style="display:flex;gap:12px;align-items:center;margin:8px 0">
+        <div id="logoPrevia" style="width:84px;height:84px;border-radius:12px;border:1px dashed var(--borda,#333);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--fraco,#888);background:repeating-conic-gradient(#222 0 25%,#2b2b2b 0 50%) 0 0/14px 14px;overflow:hidden">sem logo</div>
+        <div style="display:grid;gap:6px">
+          <label class="btn p" style="cursor:pointer"><i data-lucide="upload" class="i"></i> Escolher imagem<input type="file" id="logoArquivo" accept="image/*" hidden></label>
+          <button class="btn p" type="button" id="logoTirar"><i data-lucide="trash-2" class="i"></i> Tirar logo</button>
+        </div>
+      </div>
+      <label class="rot">Onde</label>
+      <div class="trio" id="logoPos" style="grid-template-columns:repeat(4,1fr)">
+        <button data-lpos="cima-esq" aria-pressed="false">↖ Cima</button>
+        <button data-lpos="cima-dir" aria-pressed="true">Cima ↗</button>
+        <button data-lpos="baixo-esq" aria-pressed="false">↙ Baixo</button>
+        <button data-lpos="baixo-dir" aria-pressed="false">Baixo ↘</button>
+      </div>
+      <label class="rot" style="margin-top:8px">Tamanho</label>
+      <div class="trio" id="logoTam">
+        <button data-ltam="0.11" aria-pressed="false">Pequena</button>
+        <button data-ltam="0.16" aria-pressed="true">Média</button>
+        <button data-ltam="0.23" aria-pressed="false">Grande</button>
+      </div>
+      <div class="dica" id="logoDica" style="margin-top:6px"></div>
+    </div>
+
+    <div class="grupo">
       <h4><i data-lucide="cpu" class="i"></i> Uso do processador</h4>
       <div class="dsp-mini" id="dspAjustes">
         <button class="dsp-op" type="button" data-dsp="leve"><span class="dsp-tit"><i data-lucide="leaf" class="i"></i> Modo leve</span><p>Metade do processador. Mais lento, o PC esquenta menos. Pra até 8 GB de RAM ou 2 a 4 núcleos.</p></button>
@@ -1928,6 +1959,16 @@
   const mmss = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  // Prévia por rede: cabe ou não cabe (Shorts e Reels até 3 min, TikTok até 10; monetização do TikTok só acima de 1 min)
+  function cabeNasRedes(seg) {
+    seg = Number(seg) || 0;
+    const r = [['TikTok', seg <= 600], ['Shorts', seg <= 180], ['Reels', seg <= 180]];
+    const chip = (n, ok) => '<span style="display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;margin:0 4px 2px 0;border:1px solid ' +
+      (ok ? 'rgba(74,222,128,.45);color:#4ade80' : 'rgba(248,113,113,.45);color:#f87171') + '">' + (ok ? '✓ ' : '✕ ') + n + '</span>';
+    return '<div class="clipe-meta" style="flex-wrap:wrap">' + r.map((x) => chip(x[0], x[1])).join('') +
+      (seg > 60 ? '<span style="font-size:11px;color:#a3e635">💰 +1 min (monetiza no TikTok)</span>' : '') + '</div>';
+  }
 
   function erro(msg) {
     $('erroTexto').textContent = msg;
@@ -2556,6 +2597,38 @@
   grupo('#duracoes', 'data-dur', (v) => { cfg.duracao = v; });
   grupo('#ordem', 'data-ordem', (v) => { cfg.ordem = v; });
   grupo('#tamLegenda', 'data-tam', (v) => { cfg.tamLegenda = Number(v); });
+  // ---- Logo do canal (marca d'água): imagem fica no PC (pasta da config), aqui só as escolhas
+  if (!cfg.logo) cfg.logo = { ativo: false, posicao: 'cima-dir', tamanho: 0.16, opacidade: 0.9 };
+  grupo('#logoPos', 'data-lpos', (v) => { cfg.logo.posicao = v; });
+  grupo('#logoTam', 'data-ltam', (v) => { cfg.logo.tamanho = Number(v); });
+  function mostrarLogo() {
+    const box = $('logoPrevia');
+    fetch('/api/logo', { cache: 'no-store' }).then((r) => {
+      if (!r.ok) { box.textContent = 'sem logo'; $('logoTirar').disabled = true; return; }
+      return r.blob().then((b) => { box.innerHTML = ''; const im = new Image(); im.src = URL.createObjectURL(b); im.style.cssText = 'max-width:100%;max-height:100%'; box.appendChild(im); $('logoTirar').disabled = false; });
+    }).catch(() => {});
+    $('logoDica').textContent = cfg.logo.ativo ? 'Ligada: a logo vai nos próximos cortes.' : 'Desligada.';
+  }
+  $('logoAtivo').checked = !!cfg.logo.ativo;
+  $('logoAtivo').addEventListener('change', async () => {
+    cfg.logo.ativo = $('logoAtivo').checked;
+    if (cfg.logo.ativo && !(await fetch('/api/logo').then((r) => r.ok).catch(() => false))) { cfg.logo.ativo = false; $('logoAtivo').checked = false; erro('Escolha a imagem da logo primeiro.'); }
+    guardar(); mostrarLogo();
+  });
+  $('logoArquivo').addEventListener('change', async () => {
+    const f = $('logoArquivo').files[0]; if (!f) return;
+    const r = await fetch('/api/logo', { method: 'POST', body: f }).then((x) => x.json()).catch(() => ({ erro: 'Falha ao enviar a imagem.' }));
+    $('logoArquivo').value = '';
+    if (r.erro) return erro(r.erro);
+    cfg.logo.ativo = true; $('logoAtivo').checked = true; guardar(); mostrarLogo();
+  });
+  $('logoTirar').addEventListener('click', async () => {
+    await fetch('/api/logo', { method: 'DELETE' }).catch(() => {});
+    cfg.logo.ativo = false; $('logoAtivo').checked = false; guardar(); mostrarLogo();
+  });
+  [['#logoPos', 'data-lpos', cfg.logo.posicao], ['#logoTam', 'data-ltam', String(cfg.logo.tamanho)]].forEach((t) =>
+    document.querySelectorAll(t[0] + ' [' + t[1] + ']').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute(t[1]) === t[2]))));
+  mostrarLogo();
   // o programa e feito pra cortes brasileiros: a fala e sempre transcrita em portugues
   cfg.idioma = 'pt';
   grupo('#velocidade', 'data-vel', (v) => {
@@ -2623,6 +2696,10 @@
     }
     guardar();
   });
+  $('zoomAuto').checked = !!cfg.zoomAuto;
+  $('zoomAuto').addEventListener('change', () => { cfg.zoomAuto = $('zoomAuto').checked; guardar(); });
+  $('animarLeg').checked = !!cfg.animarLeg;
+  $('animarLeg').addEventListener('change', () => { cfg.animarLeg = $('animarLeg').checked; guardar(); });
   $('paralelo2').checked = !!cfg.paralelo2;
   $('paralelo2').addEventListener('change', () => { cfg.paralelo2 = $('paralelo2').checked; guardar(); });
   $('tirarMusica').checked = !!cfg.tirarMusica;
@@ -2994,6 +3071,7 @@
       fonteAoVivo = pedaco;
       $('avPrepInfo').textContent = 'já guardando a live. Marque a webcam, o foco e o texto, e comece.';
       mostrarEditor();
+      camAoVivoAuto();
       return;
     }
     if (!esperandoDesde) esperandoDesde = Date.now();
@@ -3014,6 +3092,28 @@
         esperarImagem(e.ultimoPedaco, e);
       } catch (_) { esperarImagem(null); }
     }, 2000);
+  }
+
+  // Webcam automática no ao vivo: depois de ~40 s gravados, procura a câmera e já marca
+  // (só no formato rosto + jogo, uma vez por conexão; a pessoa pode ajustar depois).
+  let camAoVivoFeita = false;
+  async function camAoVivoAuto(tentativa) {
+    if (camAoVivoFeita || !avAtivo || cfg.av.formato !== 'split') return;
+    tentativa = tentativa || 0;
+    $('avisoWebcam').classList.remove('oculto');
+    $('avisoWebcamTexto').textContent = 'Procurando a webcam na live (uns 40 segundos)...';
+    try {
+      const r = await fetch('/api/aovivo/achar-webcam', { method: 'POST' }).then((x) => x.json());
+      if (r && r.area) {
+        camAoVivoFeita = true;
+        Object.assign(cfg.recorte.topo, r.area);
+        aplicar(); guardar(); agendarPrevia();
+        $('avisoWebcamTexto').innerHTML = 'Achei a webcam da live (<b>' + esc(r.canto || '') + '</b>) e já marquei. Confira na prévia.';
+        return;
+      }
+    } catch (_) {}
+    if (tentativa < 4) setTimeout(() => camAoVivoAuto(tentativa + 1), 12000);
+    else $('avisoWebcamTexto').innerHTML = 'Não achei a webcam sozinho. <b>Marque onde ela está</b> na imagem.';
   }
 
   $('btnAvImagem').addEventListener('click', async () => {
@@ -3047,6 +3147,7 @@
   /** De volta pra tela de conectar, com os ajustes de antes. */
   function voltarAoComeco() {
     avAtivo = false;
+    camAoVivoFeita = false;
     clearTimeout(esperaImagem);
     if (av.fonte) { av.fonte.close(); av.fonte = null; }
     clearInterval(av.relogio); clearInterval(av.quadro);
@@ -3404,8 +3505,8 @@
         ordem: cfg.ordem, modelo: vel.modelo, qualidade: vel.qualidade,
         legendar: cfg.legenda && formato !== 'original',
         esconderLegendaJogo: cfg.esconderLegJogo !== false,
-        posicaoLegenda: cfg.posLeg || 'meio', estiloLegenda: cfg.estiloLeg || 'amarela', removerMusica: !!cfg.tirarMusica, paralelo: cfg.paralelo2 ? 2 : 1,
-        textoGancho: cfg.gancho, tamanhoLegenda: cfg.tamLegenda,
+        posicaoLegenda: cfg.posLeg || 'meio', estiloLegenda: cfg.estiloLeg || 'amarela', removerMusica: !!cfg.tirarMusica, paralelo: cfg.paralelo2 ? 2 : 1, animarLegenda: !!cfg.animarLeg, zoomAuto: !!cfg.zoomAuto,
+        textoGancho: cfg.gancho, tamanhoLegenda: cfg.tamLegenda, logo: cfg.logo && cfg.logo.ativo ? cfg.logo : null,
         detectarWebcam: cfg.focarRosto, detectarMomentos: cfg.picos,
         trecho: trechoFluxo ? { inicio: trechoFluxo.inicio, fim: trechoFluxo.fim } : null,
         modoTrecho: trechoFluxo ? trechoFluxo.modo : null,
@@ -3514,6 +3615,7 @@
         '<div class="clipe-gancho">' + esc(c.titulo) + '</div>' +
         '<div class="clipe-meta"><i data-lucide="clock" class="i"></i><span class="tempos">' +
           c.inicioTexto + ' → ' + c.fimTexto + ' · ' + c.duracao + 's · ' + c.tamanhoMb + ' MB</span></div>' +
+        cabeNasRedes(c.duracao) +
         (c.observacao ? '<div class="clipe-meta" style="color:var(--azul)"><i data-lucide="info" class="i"></i><span>' + esc(c.observacao) + '</span></div>' : '') +
 
         '<div class="clipe-acoes">' +

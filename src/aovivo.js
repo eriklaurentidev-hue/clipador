@@ -796,6 +796,28 @@ class SessaoAoVivo {
     }
   }
 
+  /**
+   * Webcam automática no ao vivo: junta os últimos ~40 s já gravados num arquivo só
+   * e usa o mesmo detector do vídeo gravado (precisa de alguns instantes diferentes).
+   * @returns {Promise<object|null>} { area, canto } ou null
+   */
+  async acharWebcam() {
+    const usados = this.pedacos.filter((p) => fs.existsSync(p.arquivo)).slice(-10);
+    if (usados.length < 4) return null;
+    const { ffmpeg } = await media.garantirFfmpeg();
+    fs.mkdirSync(pastas.trabalho(), { recursive: true });
+    const base = path.join(pastas.trabalho(), 'aovivo-cam-' + this.id + '-' + Date.now());
+    const lista = base + '.txt', junto = base + '.mkv';
+    try {
+      fs.writeFileSync(lista, usados.map((p) => "file '" + p.arquivo.replace(/\\/g, '/').replace(/'/g, "'\\''") + "'").join('\n'), 'utf8');
+      await media.rodar(ffmpeg, ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lista, '-map', '0:v:0', '-c', 'copy', junto]);
+      const dur = usados.reduce((s, p) => s + (p.dur || 4), 0);
+      return await media.acharWebcam(junto, dur);
+    } finally {
+      for (const f of [lista, junto]) { try { fs.unlinkSync(f); } catch (_) {} }
+    }
+  }
+
   async renderizar(pedido) {
     const { ffmpeg } = await media.garantirFfmpeg();
     const usados = this.pedacos.filter((p) => p.t0 < pedido.fim && p.t0 + p.dur > pedido.inicio && fs.existsSync(p.arquivo));
